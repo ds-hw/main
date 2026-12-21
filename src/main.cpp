@@ -405,6 +405,13 @@ result run_add_building(std::istringstream &args){
     id_map[h]=tot;
     return {true,"accepted."};
 }
+result run_print_path(std::istringstream &args){
+    std::string b1,b2;
+    if(!(args>>b1>>b2)) return {false, "invalid args."};
+    if(!id_map.contains(strhash::get_hash(b1)) || !id_map.contains(strhash::get_hash(b2))) return {false, "cannot find building"};
+    printpath(id_map[strhash::get_hash(b1)], id_map[strhash::get_hash(b2)]);
+    return {true,"accepted"};
+}
 struct command {
     std::string name{};
     std::string description{};
@@ -427,6 +434,7 @@ command get_cmd(std::string name) {
 }
 void init(){
     reg.push_back({strhash::get_hash("help"),{"help","print help message",run_help}});
+    reg.push_back({strhash::get_hash("print-path"),{"print-path","print path between buildings",run_print_path}});
     reg.push_back({strhash::get_hash("add-building"),{"add-building","add a building to the map",run_add_building}});
     std::ranges::sort(reg,{},&std::pair<strh,command>::first);
 }
