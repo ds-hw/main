@@ -216,6 +216,7 @@ void addBuilding(std::string name ,std::string info)
     }
 
     dis.emplace_back(id+1,inf);
+    dis[id][id]=0;
 
 }
 
@@ -269,7 +270,7 @@ void addPath(size_t u,size_t v,long long w)
         std::cout<<"起点和终点不能相同"<<std::endl;
         return;
     }
-    if (w<=0)
+    if (w<=0||w>=inf)
     {
         std::cout<<"道路长度一定要有长度"<<std::endl;
         return;
@@ -277,7 +278,7 @@ void addPath(size_t u,size_t v,long long w)
 
     for (const auto& p:adj[u])
     {
-        if (p.v==v)
+        if (p.v==v && p.w==w)
         {
             std::cout<<"该道路已存在"<<std::endl;
             return;
@@ -289,7 +290,7 @@ void addPath(size_t u,size_t v,long long w)
     std::cout<<"道路添加成功"<<std::endl;;
 }
 
-void deletePath(size_t u,size_t v)
+void deletePath(size_t u,size_t v,long long w)
 {
     if (u>=buildings.size()||v>=buildings.size())
     {
@@ -310,7 +311,7 @@ void deletePath(size_t u,size_t v)
 
     for (size_t i=0;i<adj[u].size();i++)
     {
-        if (adj[u][i].v==v)
+        if (adj[u][i].v==v && adj[u][i].w==w)
         {
             adj[u].erase(adj[u].begin()+i);
             found=true;
@@ -325,7 +326,7 @@ void deletePath(size_t u,size_t v)
     }
     for (size_t i=0;i<adj[v].size();i++)
     {
-        if (adj[v][i].v==u)
+        if (adj[v][i].v==u && adj[v][i].w==w)
         {
             adj[v].erase(adj[v].begin()+i);
             break;
@@ -334,9 +335,21 @@ void deletePath(size_t u,size_t v)
     std::cout<<"道路删除成功"<<std::endl;
 }
 
-//待完善
 void modifyBuilding(size_t id,std::string name,std::string info)
 {
+    if (name.empty())
+    {
+        std::cout<<"建筑物名称不能为空"<<std::endl;
+        return;
+    }//空名称检测
+    for (size_t i=0;i<buildings.size();i++)
+    {
+        if (i!=id && buildings[i].name==name)
+        {
+            std::cout<<"该建筑物名称已存在"<<std::endl;
+            return;
+        }
+    }//重名检测
     if (id>=buildings.size())
     {
         std::cout<<"建筑 "<<id<<" 编号不存在"<<std::endl;
