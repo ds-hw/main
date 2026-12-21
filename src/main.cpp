@@ -274,6 +274,16 @@ void addPath(size_t u,size_t v,long long w)
         std::cout<<"道路长度一定要有长度"<<std::endl;
         return;
     }
+
+    for (const auto& p:adj[u])
+    {
+        if (p.v==v)
+        {
+            std::cout<<"该道路已存在"<<std::endl;
+            return;
+        }
+    }//两个建筑物之间只能有一条道路
+
     adj[u].push_back({v,w});
     adj[v].push_back({u,w});
     std::cout<<"道路添加成功"<<std::endl;;
@@ -297,9 +307,25 @@ void deletePath(size_t u,size_t v)
         return;
     }
     bool found=false;
-    for (size_t i=0;i<buildings.size();i++)
+
+    for (size_t i=0;i<adj[u].size();i++)
     {
-        if (adj[u][i].v==u)
+        if (adj[u][i].v==v)
+        {
+            adj[u].erase(adj[u].begin()+i);
+            found=true;
+            break;
+        }
+    }
+
+    if (!found)
+    {
+        std::cout<<"道路不存在"<<std::endl;
+        return;
+    }
+    for (size_t i=0;i<adj[v].size();i++)
+    {
+        if (adj[v][i].v==u)
         {
             adj[v].erase(adj[v].begin()+i);
             break;
