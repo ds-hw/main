@@ -409,6 +409,7 @@ result run_print_path(std::istringstream &args){
     std::string b1,b2;
     if(!(args>>b1>>b2)) return {false, "invalid args."};
     if(!id_map.contains(strhash::get_hash(b1)) || !id_map.contains(strhash::get_hash(b2))) return {false, "cannot find building"};
+    querypath(id_map[strhash::get_hash(b1)], id_map[strhash::get_hash(b2)]);
     printpath(id_map[strhash::get_hash(b1)], id_map[strhash::get_hash(b2)]);
     return {true,"accepted"};
 }
