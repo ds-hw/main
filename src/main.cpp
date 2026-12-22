@@ -695,7 +695,7 @@ void menu(){
                   << "1. 查看建筑    2. 添加建筑    3. 修改建筑\n"
                   << "4. 删除建筑    5. 恢复建筑    6. 添加道路\n"
                   << "7. 删除道路    8. 最短路径    0. 退出\n"
-                  << "请选择：";
+                  << "请选择：\n";
         if(!std::getline(std::cin, choice) || choice=="0") return;
         if(choice=="1"){
             showBuildings(true, true);
@@ -703,10 +703,10 @@ void menu(){
         }
 
         if(choice=="2") std::cout << "输入名称 简介：";
-        else if(choice=="3") std::cout << "输入编号 新名称 新简介：";
-        else if(choice=="4" || choice=="5") std::cout << "输入建筑编号：";
-        else if(choice=="6" || choice=="7") std::cout << "输入起点编号 终点编号 长度(米)：";
-        else if(choice=="8") std::cout << "输入起点编号 终点编号：";
+        else if(choice=="3") std::cout << "输入建筑 新名称 新简介：";
+        else if(choice=="4" || choice=="5") std::cout << "输入建筑：";
+        else if(choice=="6" || choice=="7") std::cout << "输入起点 终点 长度(米)：";
+        else if(choice=="8") std::cout << "输入起点 终点：";
         else {
             std::cout << "请输入 0 到 8 的数字。\n";
             continue;
@@ -730,13 +730,11 @@ void menu(){
             }else deletePath(u,v,w);
             continue;
         }
-        if(choice=="2") r=run_add_building(args);
-        if(choice=="3") r=run_modify_building(args);
-        if(choice=="4") r=run_delete_building(args);
-        if(choice=="5") r=run_restore_building(args);
-        if(choice=="8") r=run_print_path(args);
-        if(!r.first) std::cout << "操作失败：" << r.second << '\n';
-        else if(choice=="2") std::cout << "添加成功，编号为 " << buildings.size()-1 << '\n';
+        if(choice=="2") run_command(get_cmd("add-building"),args);
+        if(choice=="3") run_command(get_cmd("modify-building"),args);
+        if(choice=="4") run_command(get_cmd("delete-building"),args);
+        if(choice=="5") run_command(get_cmd("restore-building"),args);
+        if(choice=="8") run_command(get_cmd("print-path"),args);
     }
 }
 
