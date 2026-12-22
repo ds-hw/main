@@ -203,20 +203,25 @@ struct treap {
         return tr[idx].v;
     }
 };
-void addBuilding(std::string name ,std::string info)
+
+using strh = std::pair<long long, long long>;
+treap<strh, size_t> id_map;
+
+void addBuilding(std::string name, std::string info)
 {
-    size_t id=buildings.size();
-    buildings.push_back({id,name,info});
+    size_t id = buildings.size();
+    buildings.push_back({ id,name,info });
     adj.emplace_back();
     enabled.push_back(true);
 
-    for (auto& row:dis)
+    for (auto& row : dis)
     {
         row.push_back(inf);
     }
 
-    dis.emplace_back(id+1,inf);
-    dis[id][id]=0;
+    dis.emplace_back(id + 1, inf);
+    dis[id][id] = 0;
+    id_map[strhash::get_hash(name)] = id;
 
 }
 
@@ -287,7 +292,7 @@ void addPath(size_t u,size_t v,long long w)
 
     adj[u].push_back({v,w});
     adj[v].push_back({u,w});
-    std::cout<<"道路添加成功"<<std::endl;;
+    // std::cout<<"道路添加成功"<<std::endl;;
 }
 
 void deletePath(size_t u,size_t v,long long w)
@@ -404,20 +409,32 @@ void querypath(size_t s, size_t t){
 }
 
 using result=std::pair<bool,std::string>;
-using strh = std::pair<long long,long long>;
 using command_func = result(std::istringstream &);
 
-treap<strh,size_t> id_map;
-result run_add_building(std::istringstream &args){
-    std::string name,info;
-    if(!(args>>name>>info)) return {false,"invalid args."};
-    strh h=strhash::get_hash(name);
-    if(id_map.contains(h)) return {false, "this build already exists."};
-    size_t tot=buildings.size();
-    addBuilding(name,info);
-    id_map[h]=tot;
-    return {true,"accepted."};
+bool resolve_id(std::string& tok, size_t& out_id);
+result run_add_building(std::istringstream& args) {
+    std::string name, info;
+    if (!(args >> name)) return { false, "invalid args." };
+    std::getline(args >> std::ws, info);
+    if (info.empty()) return { false, "invalid args." };
+    strh h = strhash::get_hash(name);
+    if (id_map.contains(h)) return { false, "this build already exists." };
+    addBuilding(name, info);
+    return { true, "accepted." };
 }
+
+result run_print_path(std::istringstream& args) {
+    std::string b1, b2;
+    if (!(args >> b1 >> b2)) return { false, "usage: print-path from to" };
+    size_t u = 0, v = 0;
+    if (!resolve_id(b1, u) || !resolve_id(b2, v)) return { false, "building not found." };
+    if (!enabled[u] || !enabled[v]) return { false, "building is deleted." };
+    querypath(u, v);
+    std::cout << '\n';
+    if (dis[u][v] >= inf) return { false, "no reachable path." };
+    return { true, "accepted." };
+}
+
 struct command {
     std::string name{};
     std::string description{};
@@ -438,10 +455,142 @@ command get_cmd(std::string name) {
     }
     return {};
 }
+bool resolve_id(std::string& tok, size_t& out_id) {
+    if (tok.empty())
+        return false;
+    if (id_map.contains(strhash::get_hash(tok))) {
+        out_id = id_map[strhash::get_hash(tok)];
+        return true;
+    }
+    for (char c : tok)
+        if (c < '0' || c > '9') return false;
+    try {
+        if (std::stoull(tok) < buildings.size()) {
+            out_id = std::stoull(tok);
+            return true;
+        }
+    }
+    catch (...) {
+        return false;
+    }
+    return false;
+}
+void printOneBuilding(size_t id, bool with_paths = false) {
+    const auto& b = buildings[id];
+    std::cout << "代号: " << b.id
+        << " | 名称: " << b.name << (enabled[id] ? "" : " [已删除]")
+        << " | 简介: " << b.info;
+    if (with_paths) {
+        std::cout << " | 直连道路: ";
+        bool has_edge = false;
+        for (const auto& p : adj[id]) {
+            if (!enabled[p.v]) continue;
+            if (has_edge) std::cout << "，";
+            std::cout << buildings[p.v].name << "(" << p.w << "米)";
+            has_edge = true;
+        }
+        if (!has_edge) std::cout << "无";
+    }
+    std::cout << '\n';
+}
+void showBuildings(bool show_deleted = false, bool with_paths = false) {
+    std::cout << "=== 校园建筑一览（代号 / 名称 / 简介）===\n";
+    size_t count = 0;
+    for (const auto& b : buildings) {
+        if (!enabled[b.id] && !show_deleted) continue;
+        printOneBuilding(b.id, with_paths);
+        count++;
+    }
+    if (count == 0) std::cout << "(暂无建筑)\n";
+    std::cout << "==========================================\n";
+}
+result run_show_buildings(std::istringstream& args) {
+    std::string opt;
+    if (!(args >> opt)) {
+        showBuildings(false, false);
+        return { true, "accepted." };
+    }
+    if (opt == "all") {
+        showBuildings(true, false);
+        return { true, "accepted." };
+    }
+    size_t id = 0;
+    if (!resolve_id(opt, id)) return { false, "building not found." };
+    printOneBuilding(id, true);
+    return { true, "accepted." };
+}
+result run_delete_building(std::istringstream& args) {
+    std::string tok;
+    if (!(args >> tok)) return { false, "usage: delete-building id_or_name" };
+    size_t id = 0;
+    if (!resolve_id(tok, id)) return { false, "building not found." };
+    if (!enabled[id]) return { false, "building already deleted." };
+    deleteBuilding(id);
+    return { true, "accepted." };
+}
+result run_restore_building(std::istringstream& args) {
+    std::string tok;
+    if (!(args >> tok)) return { false, "usage: restore-building id_or_name" };
+    size_t id = 0;
+    if (!resolve_id(tok, id)) return { false, "building not found." };
+    if (enabled[id]) return { false, "building is not deleted." };
+    restoreBuilding(id);
+    return { true, "accepted." };
+}
+result run_modify_building(std::istringstream& args) {
+    std::string tok, new_name, new_info;
+    if (!(args >> tok >> new_name)) return { false, "usage: modify-building id_or_name new_name new_info" };
+    std::getline(args >> std::ws, new_info);
+    if (new_info.empty()) return { false, "usage: modify-building id_or_name new_name new_info" };
+    size_t id = 0;
+    if (!resolve_id(tok, id)) return { false, "building not found." };
+    if (!enabled[id]) return { false, "building is deleted." };
+    strh old_h = strhash::get_hash(buildings[id].name);
+    strh new_h = strhash::get_hash(new_name);
+    if (old_h != new_h && id_map.contains(new_h)) return { false, "new building name already exists." };
+    modifyBuilding(id, new_name, new_info);
+    if (old_h != new_h) {
+        id_map.erase(old_h);
+        id_map[new_h] = id;
+    }
+    return { true, "accepted." };
+}
 void init(){
-    reg.push_back({strhash::get_hash("help"),{"help","print help message",run_help}});
-    reg.push_back({strhash::get_hash("add-building"),{"add-building","add a building to the map",run_add_building}});
-    std::ranges::sort(reg,{},&std::pair<strh,command>::first);
+    addBuilding("图书馆", "校园地标，七层建筑，是国内高校中大气科学类文献馆藏最完备的图书馆之一。");
+    addBuilding("气象楼", "学校标志性建筑，楼顶“明珠”为C波段双偏振多普勒雷达，是大气学科科研中心。");
+    addBuilding("文德楼", "校内最大教学楼，建筑面积约4.6万平方米，曾获“扬子杯”优质工程奖。");        
+    addBuilding("明德楼", "公共课教学核心场所，2001年建成，楼名取自《礼记·大学》“在明明德”。");     
+    addBuilding("临江楼", "校内单体体量最大的综合性学科楼，主楼19层，集办公、教学与科研于一体。");    
+    addBuilding("长望塔", "以首任中央气象局局长涂长望命名，多普勒雷达天线塔，矗立翠林之间。");       
+    addBuilding("藕舫园", "取竺可桢先生之字命名，九曲长廊、亭台奇石，尽显江南园林的雅韵。");         
+    addBuilding("见山园", "中国雕塑院创作基地，依龙王山而建，外形呈“山”字，陈列吴为山雕塑。");       
+    addBuilding("东大门", "盘龙九柱，气贯长虹，是校园标志性地标，也是万千学子逐梦启航的起点。");    
+    addBuilding("尚贤楼", "与明德楼相望，楼前立竺可桢雕像，见证学校发展与学子奋斗的岁月。");
+
+    addPath(0, 1, 300);
+    addPath(0, 2, 250);
+    addPath(0, 7, 200);
+    addPath(1, 2, 180);
+    addPath(1, 3, 220);
+    addPath(2, 4, 320);
+    addPath(3, 4, 200);
+    addPath(3, 5, 350);
+    addPath(4, 8, 280);
+    addPath(4, 9, 400);
+    addPath(5, 6, 150);
+    addPath(6, 8, 260);
+    addPath(7, 9, 300);
+    dij();
+
+    reg.push_back({ strhash::get_hash("help"),{ "help","print help message",run_help } });
+    reg.push_back({ strhash::get_hash("print-path"),{ "print-path","print path between buildings",run_print_path } });
+    reg.push_back({ strhash::get_hash("add-building"),{ "add-building","add a building to the map",run_add_building } });
+    reg.push_back({ strhash::get_hash("show-buildings"),{ "show-buildings", "show id/name/info", run_show_buildings } });
+    reg.push_back({ strhash::get_hash("delete-building"),{ "delete-building", "delete a building", run_delete_building } });
+    reg.push_back({ strhash::get_hash("restore-building"),{ "restore-building", "restore a building", run_restore_building } });
+    reg.push_back({ strhash::get_hash("modify-building"),{ "modify-building", "modify a building", run_modify_building } });
+
+    std::ranges::sort(reg, {}, &std::pair<strh, command>::first);
 }
 void run_command(const command &cmd,std::istringstream &args){
     if(cmd.func==nullptr) {
