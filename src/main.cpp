@@ -276,7 +276,10 @@ struct treap {
 using strh = std::pair<long long, long long>;
 treap<strh, size_t> id_map;
 
-void addBuilding(std::string name, std::string info)
+// first 表示是否成功，second 保存中文状态信息。
+using result=std::pair<bool,std::string>;
+
+result addBuilding(std::string name, std::string info)
 {
     size_t id = buildings.size();
     buildings.push_back({ id,name,info });
@@ -293,94 +296,46 @@ void addBuilding(std::string name, std::string info)
     dis.push_back(std::move(row));
 
     id_map[strhash::get_hash(name)] = id;
+    return {true, "已添加建筑"};
 }
 
-void deleteBuilding(size_t id)
-{
-    if (id>=buildings.size())
-    {
-        std::cout<<"建筑 "<<id<<" 编号不存在"<<std::endl;
-        return;
-    }
-    if (!enabled[id])
-    {
-        std::cout<<"建筑 "<<id<<" 已经被删除了"<<std::endl;
-        return;
-    }
+result deleteBuilding(size_t id){
+    if(id>=buildings.size()) return {false, "建筑编号不存在"};
+    if(!enabled[id]) return {false, "该建筑已被删除"};
     enabled[id]=false;
-    std::cout<<"建筑"<<id<<"删除成功"<<std::endl;
+    return {true, "已删除建筑：" + buildings[id].name};
 }
 
-
-void restoreBuilding(size_t id)
-{
-    if (id>=buildings.size())
-    {
-        std::cout << "建筑 " << id << " 编号不存在" << std::endl;
-        return;
-    }
-    if (enabled[id])
-    {
-        std::cout<<"建筑 "<<id<<" 未被删除"<<std::endl;
-        return;
-    }
+result restoreBuilding(size_t id){
+    if(id>=buildings.size()) return {false, "建筑编号不存在"};
+    if(enabled[id]) return {false, "该建筑未被删除，无需恢复"};
     enabled[id]=true;
-    std::cout<<"建筑"<<id<<"恢复成功"<<std::endl;
+    return {true, "已恢复建筑：" + buildings[id].name};
 }
 
-void addPath(size_t u,size_t v,long long w)
-{
-    if (u>=buildings.size()||v>=buildings.size())
-    {
-        std::cout<<"编号不在范围内，请先添加建筑"<<std::endl;
-        return;
-    }
-    if (!enabled[u]||!enabled[v])
-    {
-        std::cout<<"有建筑物被删除，请重新选择"<<std::endl;
-        return;
-    }
-    if (u==v)
-    {
-        std::cout<<"起点和终点不能相同"<<std::endl;
-        return;
-    }
-    if (w<=0||w>=inf)
-    {
-        std::cout<<"道路长度要合理"<<std::endl;
-        return;
-    }
+result checkRoad(size_t u,size_t v,long long w){
+    if(u>=buildings.size() || v>=buildings.size()) return {false, "建筑编号不存在"};
+    if(!enabled[u] || !enabled[v]) return {false, "起点或终点已被删除"};
+    if(u==v) return {false, "起点和终点不能相同"};
+    if(w<=0 || w>=inf) return {false, "道路长度必须为正整数且小于距离上限"};
+    return {true, ""};
+}
+
+result addPath(size_t u,size_t v,long long w){
+    result status=checkRoad(u,v,w);
+    if(!status.first) return status;
     for(size_t i=0;i<adj[u].siz;i++){
         auto& p=adj[u][i];
-        if (p.v==v && p.w==w)
-        {
-            std::cout<<"该道路已存在"<<std::endl;
-            return;
-        }
-    }//两个建筑物之间只能有一条道路
-
+        if(p.v==v && p.w==w) return {false, "该道路已存在"};
+    }
     adj[u].push_back({v,w});
     adj[v].push_back({u,w});
-    // std::cout<<"道路添加成功"<<std::endl;;
+    return {true, "已添加道路"};
 }
 
-void deletePath(size_t u,size_t v,long long w)
-{
-    if (u>=buildings.size()||v>=buildings.size())
-    {
-        std::cout<<"编号不在范围内"<<std::endl;
-        return;
-    }
-    if (!enabled[u]||!enabled[v])
-    {
-        std::cout<<"建筑物已被删除"<<std::endl;
-        return;
-    }
-    if (u==v)
-    {
-        std::cout<<"起点和终点不能相同"<<std::endl;
-        return;
-    }
+result deletePath(size_t u,size_t v,long long w){
+    result status=checkRoad(u,v,w);
+    if(!status.first) return status;
     bool found=false;
 
     for (size_t i=0;i<adj[u].siz;i++)
@@ -393,11 +348,7 @@ void deletePath(size_t u,size_t v,long long w)
         }
     }
 
-    if (!found)
-    {
-        std::cout<<"道路不存在"<<std::endl;
-        return;
-    }
+    if(!found) return {false, "未找到指定长度的道路"};
     for (size_t i=0;i<adj[v].siz;i++)
     {
         if (adj[v][i].v==u && adj[v][i].w==w)
@@ -406,39 +357,25 @@ void deletePath(size_t u,size_t v,long long w)
             break;
         }
     }
-    std::cout<<"道路删除成功"<<std::endl;
+    return {true, "已删除道路"};
 }
 
-void modifyBuilding(size_t id,std::string name,std::string info)
-{
-    if (name.empty())
-    {
-        std::cout<<"建筑物名称不能为空"<<std::endl;
-        return;
-    }//空名称检测
-    for (size_t i=0;i<buildings.size();i++)
-    {
-        if (i!=id && buildings[i].name==name)
-        {
-            std::cout<<"该建筑物名称已存在"<<std::endl;
-            return;
-        }
-    }//重名检测
-    if (id>=buildings.size())
-    {
-        std::cout<<"建筑 "<<id<<" 编号不存在"<<std::endl;
-        return;
+result modifyBuilding(size_t id,std::string name,std::string info){
+    if(id>=buildings.size()) return {false, "建筑编号不存在"};
+    if(!enabled[id]) return {false, "该建筑已被删除"};
+    if(name.empty()) return {false, "建筑名称不能为空"};
+    for(size_t i=0;i<buildings.size();i++){
+        if(i!=id && buildings[i].name==name) return {false, "建筑名称已存在"};
     }
-    if (!enabled[id])
-    {
-        std::cout<<"建筑 "<<id<<" 已经被删除了"<<std::endl;
-        return;
+    auto oldKey=strhash::get_hash(buildings[id].name);
+    auto newKey=strhash::get_hash(name);
+    if(oldKey!=newKey){
+        id_map.erase(oldKey);
+        id_map[newKey]=id;
     }
     buildings[id].name=name;
     buildings[id].info=info;
-
-    std::cout<<"建筑物信息修改成功！"<<std::endl;
-
+    return {true, "已修改建筑信息"};
 }
 
 void printpath(size_t s, size_t t){
@@ -456,53 +393,48 @@ void printpath(size_t s, size_t t){
 	}
 }
 
-void querypath(size_t s, size_t t){
-	if(s>=buildings.size() || t>=buildings.size()){
-		std::cout<<"建筑编号不存在！重新输入"; 
-		return; 
-	}
-	if(!enabled[s] || !enabled[t]){
-		std::cout<<"起点或终点已删除！重新输入";
-		return;
-	}
-	
-	dij(s);
-	
-	if(dis[s][t]>=inf){
-		std::cout << buildings[s].name <<" -> "<< buildings[t].name << " 不存在可达路径 ";
-		return;
-	}
-	
-	std::cout << buildings[s].name << " -> " << buildings[t].name << " 的最短路径为：" << dis[s][t] << " 米\n";
+result querypath(size_t s, size_t t){
+    if(s>=buildings.size() || t>=buildings.size()) return {false, "建筑编号不存在"};
+    if(!enabled[s] || !enabled[t]) return {false, "起点或终点已被删除"};
+    dij(s);
+    if(dis[s][t]>=inf) return {false, "起点和终点之间没有可达路径"};
+    std::cout << buildings[s].name << " -> " << buildings[t].name << " 的最短路径为：" << dis[s][t] << " 米\n";
 	printpath(s,t);
+    std::cout << '\n';
+    return {true, "最短路径查询完成"};
 }
 
-using result=std::pair<bool,std::string>;
 using command_func = result(std::istringstream &);
 
 bool resolve_id(std::string& tok, size_t& out_id);
 result run_add_building(std::istringstream& args) {
     std::string name, info;
-    if (!(args >> name)) return { false, "invalid args." };
+    args >> name;
     std::getline(args >> std::ws, info);
-    if (info.empty()) return { false, "invalid args." };
-    strh h = strhash::get_hash(name);
-    if (id_map.contains(h)) return { false, "this build already exists." };
-    addBuilding(name, info);
-    return { true, "accepted." };
+    if(name.empty() || info.empty()) return {false, "请依次输入建筑名称和简介"};
+    if(id_map.contains(strhash::get_hash(name))) return {false, "建筑名称已存在"};
+    return addBuilding(name,info);
 }
 
-result run_print_path(std::istringstream& args) {
-    std::string b1, b2;
-    if (!(args >> b1 >> b2)) return { false, "usage: print-path from to" };
-    size_t u = 0, v = 0;
-    if (!resolve_id(b1, u) || !resolve_id(b2, v)) return { false, "building not found." };
-    if (!enabled[u] || !enabled[v]) return { false, "building is deleted." };
-    querypath(u, v);
-    std::cout << '\n';
-    if (dis[u][v] >= inf) return { false, "no reachable path." };
-    return { true, "accepted." };
+result run_print_path(std::istringstream& args){
+    std::string a,b,extra;
+    size_t u,v;
+    if(!(args>>a>>b) || args>>extra) return {false, "请输入起点和终点"};
+    if(!resolve_id(a,u) || !resolve_id(b,v)) return {false, "找不到起点或终点"};
+    return querypath(u,v);
 }
+
+result run_road(std::istringstream& args,bool add){
+    std::string a,b,extra;
+    size_t u,v;
+    long long w;
+    if(!(args>>a>>b>>w) || args>>extra) return {false, "请输入起点、终点和整数长度，例如 0 1 300"};
+    if(!resolve_id(a,u) || !resolve_id(b,v)) return {false, "找不到起点或终点"};
+    if(add) return addPath(u,v,w);
+    return deletePath(u,v,w);
+}
+result run_add_path(std::istringstream& args){ return run_road(args,true); }
+result run_delete_path(std::istringstream& args){ return run_road(args,false); }
 
 struct command {
     std::string name{};
@@ -514,7 +446,7 @@ result run_help(std::istringstream &args) {
     for (auto [_,c]:reg) {
         std::cout<<c.name<<": "<<c.description<<std::endl;
     }
-    return {true, "accepted"};
+    return {true, "帮助已显示"};
 }
 command get_cmd(std::string name) {
     strh ha=strhash::get_hash(name);
@@ -578,52 +510,39 @@ result run_show_buildings(std::istringstream& args) {
     std::string opt;
     if (!(args >> opt)) {
         showBuildings(false, false);
-        return { true, "accepted." };
+        return { true, "建筑信息已显示" };
     }
     if (opt == "all") {
-        showBuildings(true, false);
-        return { true, "accepted." };
+        showBuildings(true, true);
+        return { true, "建筑信息已显示" };
     }
     size_t id = 0;
-    if (!resolve_id(opt, id)) return { false, "building not found." };
+    if (!resolve_id(opt, id)) return { false, "找不到该建筑" };
     printOneBuilding(id, true);
-    return { true, "accepted." };
+    return { true, "建筑信息已显示" };
 }
-result run_delete_building(std::istringstream& args) {
-    std::string tok;
-    if (!(args >> tok)) return { false, "usage: delete-building id_or_name" };
-    size_t id = 0;
-    if (!resolve_id(tok, id)) return { false, "building not found." };
-    if (!enabled[id]) return { false, "building already deleted." };
-    deleteBuilding(id);
-    return { true, "accepted." };
+result run_delete_building(std::istringstream& args){
+    std::string tok,extra;
+    size_t id;
+    if(!(args>>tok) || args>>extra) return {false, "请输入一个建筑编号或名称"};
+    if(!resolve_id(tok,id)) return {false, "找不到该建筑"};
+    return deleteBuilding(id);
 }
-result run_restore_building(std::istringstream& args) {
-    std::string tok;
-    if (!(args >> tok)) return { false, "usage: restore-building id_or_name" };
-    size_t id = 0;
-    if (!resolve_id(tok, id)) return { false, "building not found." };
-    if (enabled[id]) return { false, "building is not deleted." };
-    restoreBuilding(id);
-    return { true, "accepted." };
+result run_restore_building(std::istringstream& args){
+    std::string tok,extra;
+    size_t id;
+    if(!(args>>tok) || args>>extra) return {false, "请输入一个建筑编号或名称"};
+    if(!resolve_id(tok,id)) return {false, "找不到该建筑"};
+    return restoreBuilding(id);
 }
-result run_modify_building(std::istringstream& args) {
-    std::string tok, new_name, new_info;
-    if (!(args >> tok >> new_name)) return { false, "usage: modify-building id_or_name new_name new_info" };
-    std::getline(args >> std::ws, new_info);
-    if (new_info.empty()) return { false, "usage: modify-building id_or_name new_name new_info" };
-    size_t id = 0;
-    if (!resolve_id(tok, id)) return { false, "building not found." };
-    if (!enabled[id]) return { false, "building is deleted." };
-    strh old_h = strhash::get_hash(buildings[id].name);
-    strh new_h = strhash::get_hash(new_name);
-    if (old_h != new_h && id_map.contains(new_h)) return { false, "new building name already exists." };
-    modifyBuilding(id, new_name, new_info);
-    if (old_h != new_h) {
-        id_map.erase(old_h);
-        id_map[new_h] = id;
-    }
-    return { true, "accepted." };
+result run_modify_building(std::istringstream& args){
+    std::string tok,name,info;
+    size_t id;
+    args>>tok>>name;
+    std::getline(args>>std::ws,info);
+    if(info.empty()) return {false, "请依次输入原建筑、新名称和新简介"};
+    if(!resolve_id(tok,id)) return {false, "找不到该建筑"};
+    return modifyBuilding(id,name,info);
 }
 void init(){
     addBuilding("图书馆", "校园地标，七层建筑，是国内高校中大气科学类文献馆藏最完备的图书馆之一。");
@@ -652,26 +571,23 @@ void init(){
     addPath(7, 9, 300);
     dij();
 
-    reg.push_back({ strhash::get_hash("help"),{ "help","print help message",run_help } });
-    reg.push_back({ strhash::get_hash("print-path"),{ "print-path","print path between buildings",run_print_path } });
-    reg.push_back({ strhash::get_hash("add-building"),{ "add-building","add a building to the map",run_add_building } });
-    reg.push_back({ strhash::get_hash("show-buildings"),{ "show-buildings", "show id/name/info", run_show_buildings } });
-    reg.push_back({ strhash::get_hash("delete-building"),{ "delete-building", "delete a building", run_delete_building } });
-    reg.push_back({ strhash::get_hash("restore-building"),{ "restore-building", "restore a building", run_restore_building } });
-    reg.push_back({ strhash::get_hash("modify-building"),{ "modify-building", "modify a building", run_modify_building } });
+    reg.push_back({ strhash::get_hash("help"),{ "help","查看帮助",run_help } });
+    reg.push_back({ strhash::get_hash("print-path"),{ "print-path","查询最短路径",run_print_path } });
+    reg.push_back({ strhash::get_hash("add-building"),{ "add-building","添加建筑",run_add_building } });
+    reg.push_back({ strhash::get_hash("show-buildings"),{ "show-buildings", "查看建筑", run_show_buildings } });
+    reg.push_back({ strhash::get_hash("delete-building"),{ "delete-building", "删除建筑", run_delete_building } });
+    reg.push_back({ strhash::get_hash("restore-building"),{ "restore-building", "恢复建筑", run_restore_building } });
+    reg.push_back({ strhash::get_hash("modify-building"),{ "modify-building", "修改建筑", run_modify_building } });
 
+    reg.push_back({strhash::get_hash("add-path"), {"add-path","添加道路",run_add_path}});
+    reg.push_back({strhash::get_hash("delete-path"), {"delete-path","删除道路",run_delete_path}});
     std::ranges::sort(reg, {}, &std::pair<strh, command>::first);
 }
-void run_command(const command &cmd,std::istringstream &args){
-    if(cmd.func==nullptr) {
-        std::cout<<"\033[31m"<<"Unkown command.\n"<<"\033[0m";
-        return;
-    }
-    auto [ok,desc]=cmd.func(args);
-    if(ok) 
-        std::cout<<"\033[32m"<<"Success: "<<desc<<'\n'<<"\033[0m";
-    else 
-        std::cout<<"\033[31m"<<"Failed: "<<desc<<'\n'<<"\033[0m";
+result run_command(const command &cmd,std::istringstream &args){
+    result status={false,"未知命令"};
+    if(cmd.func) status=cmd.func(args);
+    std::cout << (status.first ? "成功：" : "失败：") << status.second << '\n';
+    return status;
 }
 void lower_case(std::string &s){
     for(char &c:s) if('A'<=c&&c<='Z') c=(c-'A'+'a');
@@ -689,52 +605,30 @@ void repl(){
 }
 
 void menu(){
-    std::string choice, line;
+    const std::string commands[]={"","show-buildings","add-building","modify-building",
+        "delete-building","restore-building","add-path","delete-path","print-path"};
+    const std::string prompts[]={"","","名称 简介","建筑 新名称 新简介","建筑","建筑",
+        "起点 终点 长度(米)","起点 终点 长度(米)","起点 终点"};
+    std::string choice,line;
     while(true){
         std::cout << "\n校园地图\n"
                   << "1. 查看建筑    2. 添加建筑    3. 修改建筑\n"
                   << "4. 删除建筑    5. 恢复建筑    6. 添加道路\n"
                   << "7. 删除道路    8. 最短路径    0. 退出\n"
                   << "请选择：\n";
-        if(!std::getline(std::cin, choice) || choice=="0") return;
-        if(choice=="1"){
-            showBuildings(true, true);
+        if(!std::getline(std::cin,choice) || choice=="0") return;
+        if(choice.size()!=1 || choice[0]<'1' || choice[0]>'8'){
+            std::cout<<"请输入 0 到 8 的数字。\n";
             continue;
         }
-
-        if(choice=="2") std::cout << "输入名称 简介：";
-        else if(choice=="3") std::cout << "输入建筑 新名称 新简介：";
-        else if(choice=="4" || choice=="5") std::cout << "输入建筑：";
-        else if(choice=="6" || choice=="7") std::cout << "输入起点 终点 长度(米)：";
-        else if(choice=="8") std::cout << "输入起点 终点：";
-        else {
-            std::cout << "请输入 0 到 8 的数字。\n";
-            continue;
+        int option=choice[0]-'0';
+        if(option==1) line="all";
+        else{
+            std::cout<<"输入"<<prompts[option]<<"：";
+            if(!std::getline(std::cin,line)) return;
         }
-
-        if(!std::getline(std::cin, line)) return;
         std::istringstream args(line);
-        result r;
-        if(choice=="6" || choice=="7"){
-            size_t u, v;
-            long long w;
-            std::string extra;
-            if(!(args >> u >> v >> w) || args >> extra){
-                std::cout << "格式错误，例如 0 1 300\n";
-                continue;
-            }
-            if(choice=="6"){
-                size_t count = u<adj.siz ? adj[u].siz : 0;
-                addPath(u,v,w);
-                if(u<adj.siz && adj[u].siz>count) std::cout << "道路添加成功\n";
-            }else deletePath(u,v,w);
-            continue;
-        }
-        if(choice=="2") run_command(get_cmd("add-building"),args);
-        if(choice=="3") run_command(get_cmd("modify-building"),args);
-        if(choice=="4") run_command(get_cmd("delete-building"),args);
-        if(choice=="5") run_command(get_cmd("restore-building"),args);
-        if(choice=="8") run_command(get_cmd("print-path"),args);
+        run_command(get_cmd(commands[option]),args);
     }
 }
 
