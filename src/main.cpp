@@ -291,7 +291,7 @@ void addPath(size_t u,size_t v,long long w)
 
     adj[u].push_back({v,w});
     adj[v].push_back({u,w});
-    std::cout<<"道路添加成功"<<std::endl;;
+    // std::cout<<"道路添加成功"<<std::endl;;
 }
 
 void deletePath(size_t u,size_t v)
