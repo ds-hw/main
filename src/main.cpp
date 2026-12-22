@@ -1,5 +1,3 @@
-#include <cstdlib>
-#include <vector>
 #include <sstream>
 #include <iostream>
 #include <random>
@@ -9,6 +7,71 @@
 #include <limits>
 #include <algorithm>
 
+template <typename T>
+struct vector {
+    T* arr=nullptr;
+    size_t siz=0,cap=0;
+    vector() = default;
+    ~vector(){
+        delete[] arr;
+    }
+    vector(vector&& o): arr(o.arr),siz(o.siz),cap(o.cap){
+        o.arr=nullptr;
+        o.siz=o.cap=0;
+    }
+    vector& operator=(vector&& o) {
+        if(this==&o) return *this;
+        delete[] arr;
+        arr=o.arr;
+        siz=o.siz;
+        cap=o.cap;
+        o.arr=nullptr;
+        o.siz=o.cap=0;
+        return *this;
+    }
+    T& operator[](size_t i){
+        return arr[i];
+    }
+    void extend(size_t n){
+        if(n<=cap) return;
+        T* na=new T[n];
+        for(size_t i=0;i<siz;i++) na[i]=std::move(arr[i]);
+        delete[] arr;
+        arr=na;
+        cap=n;
+    }
+    void resize(size_t n){
+        if(n>cap) extend(n*2);
+        for(size_t i=siz;i<n;i++) arr[i]=T{};
+        siz=n;
+    }
+    void resize(size_t n,const T& v){
+        if(n>cap) extend(n*2);
+        for(size_t i=siz;i<n;i++) arr[i]=v;
+        siz=n;
+    }
+    void assign(size_t n,const T& v={}){
+        if(n>cap) extend(n*2);
+        siz=n;
+        for(size_t i=0;i<siz;i++) arr[i]=v;
+    }
+    void clear(){
+        siz=0;
+    }
+    void push_back(T&& v){
+        if(siz+1>cap) extend((siz+1)*2);
+        arr[siz++]=std::move(v);
+    }
+    void push_back(const T& v){
+        if(siz+1>cap) extend((siz+1)*2);
+        arr[siz++]=v;
+    }
+    void erase(size_t pos){
+        if(pos>=siz) return;
+        siz--;
+        for(size_t i=pos;i<siz;i++) arr[i]=std::move(arr[i+1]);
+    }
+};
 constexpr long long inf = std::numeric_limits<long long>::max()/2;
 constexpr size_t no_pre = std::numeric_limits<size_t>::max();
 template <typename T>
@@ -50,10 +113,10 @@ struct path {
     size_t v;
     long long w;
 };
-std::vector<std::vector<path>> adj;
-std::vector<std::vector<long long>> dis;
-std::vector<std::vector<size_t>> pre;
-std::vector<bool> enabled;
+vector<vector<path>> adj;
+vector<vector<long long>> dis;
+vector<vector<size_t>> pre;
+vector<bool> enabled;
 
 struct  building
 {
@@ -65,10 +128,11 @@ struct  building
 std::vector<building> buildings;
 //加入前驱 
 void dij(size_t s){
-	if(pre.size()<buildings.size())
-		pre.resize(buildings.size());
+	if(pre.siz<buildings.size()) {
+        pre.resize(buildings.size());
+    }
 	pre[s].assign(buildings.size(),no_pre);
-    std::ranges::fill(dis[s],inf);
+    dis[s].assign(buildings.size(),inf);
     heap<std::pair<long long,size_t>> pq;
     dis[s][s]=0;
     pq.insert({0,s});
@@ -76,7 +140,8 @@ void dij(size_t s){
         auto [d,u]=pq.top();
         pq.pop();
         if (d>dis[s][u]) continue;
-        for(auto [v,w]:adj[u]){
+        for(size_t i=0;i<adj[u].siz;i++){
+            auto [v,w]=adj[u][i];
             if(!enabled[v]) continue;
             if(d+w>=dis[s][v]) continue;
             dis[s][v]=d+w;
@@ -86,7 +151,7 @@ void dij(size_t s){
     }
 }
 void dij(){
-    for(size_t i=0;i<adj.size();i++) if(enabled[i]) dij(i);
+    for(size_t i=0;i<adj.siz;i++) if(enabled[i]) dij(i);
 }
 
 namespace strhash {
@@ -123,10 +188,13 @@ struct treap {
         T v{};
     };
     size_t rt=0;
-    std::vector<node> tr{{}};
+    vector<node> tr{};
+    treap(){
+        tr.push_back({});
+    }
     size_t create(K k,T v){
         tr.push_back({rnd(),0,0,k,v});
-        return tr.size()-1;
+        return tr.siz-1;
     }
     void pull(size_t u){
         // nothing needs pull. XD
@@ -212,18 +280,19 @@ void addBuilding(std::string name, std::string info)
 {
     size_t id = buildings.size();
     buildings.push_back({ id,name,info });
-    adj.emplace_back();
+    adj.push_back({});
     enabled.push_back(true);
 
-    for (auto& row : dis)
-    {
-        row.push_back(inf);
+    for(size_t i=0;i<dis.siz;i++) {
+        dis[i].push_back(inf);
     }
 
-    dis.emplace_back(id + 1, inf);
-    dis[id][id] = 0;
-    id_map[strhash::get_hash(name)] = id;
+    vector<long long> row;
+    row.assign(id+1,inf);
+    row[id]=0;
+    dis.push_back(std::move(row));
 
+    id_map[strhash::get_hash(name)] = id;
 }
 
 void deleteBuilding(size_t id)
@@ -281,9 +350,8 @@ void addPath(size_t u,size_t v,long long w)
         std::cout<<"道路长度要合理"<<std::endl;
         return;
     }
-
-    for (const auto& p:adj[u])
-    {
+    for(size_t i=0;i<adj[u].siz;i++){
+        auto& p=adj[u][i];
         if (p.v==v && p.w==w)
         {
             std::cout<<"该道路已存在"<<std::endl;
@@ -315,11 +383,11 @@ void deletePath(size_t u,size_t v,long long w)
     }
     bool found=false;
 
-    for (size_t i=0;i<adj[u].size();i++)
+    for (size_t i=0;i<adj[u].siz;i++)
     {
         if (adj[u][i].v==v && adj[u][i].w==w)
         {
-            adj[u].erase(adj[u].begin()+i);
+            adj[u].erase(i);
             found=true;
             break;
         }
@@ -330,11 +398,11 @@ void deletePath(size_t u,size_t v,long long w)
         std::cout<<"道路不存在"<<std::endl;
         return;
     }
-    for (size_t i=0;i<adj[v].size();i++)
+    for (size_t i=0;i<adj[v].siz;i++)
     {
         if (adj[v][i].v==u && adj[v][i].w==w)
         {
-            adj[v].erase(adj[v].begin()+i);
+            adj[v].erase(i);
             break;
         }
     }
@@ -374,13 +442,13 @@ void modifyBuilding(size_t id,std::string name,std::string info)
 }
 
 void printpath(size_t s, size_t t){
-	std::vector<size_t> path_node;
+	vector<size_t> path_node;
 	for(size_t cur = t; cur != no_pre; cur = pre[s][cur]){
 		path_node.push_back(cur);
 		if(cur == s) break;
 	}
 	std::cout<<"推荐路线：";
-	for(size_t i = path_node.size(); i>0; i--){
+	for(size_t i = path_node.siz; i>0; i--){
 		size_t j = path_node[i-1];
 		std::cout << buildings[j].name;
 		if(i>1)
@@ -484,7 +552,8 @@ void printOneBuilding(size_t id, bool with_paths = false) {
     if (with_paths) {
         std::cout << " | 直连道路: ";
         bool has_edge = false;
-        for (const auto& p : adj[id]) {
+        for (size_t i=0;i<adj[id].siz;i++) {
+            const auto& p = adj[id][i];
             if (!enabled[p.v]) continue;
             if (has_edge) std::cout << "，";
             std::cout << buildings[p.v].name << "(" << p.w << "米)";
@@ -655,9 +724,9 @@ void menu(){
                 continue;
             }
             if(choice=="6"){
-                size_t count = u<adj.size() ? adj[u].size() : 0;
+                size_t count = u<adj.siz ? adj[u].siz : 0;
                 addPath(u,v,w);
-                if(u<adj.size() && adj[u].size()>count) std::cout << "道路添加成功\n";
+                if(u<adj.siz && adj[u].siz>count) std::cout << "道路添加成功\n";
             }else deletePath(u,v,w);
             continue;
         }
@@ -672,9 +741,6 @@ void menu(){
 }
 
 signed main(){
-#ifdef _WIN32
-    std::system("chcp 65001 > nul");
-#endif
     init();
     menu();
 }
