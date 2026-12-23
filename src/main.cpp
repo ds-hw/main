@@ -276,7 +276,6 @@ struct treap {
 using strh = std::pair<long long, long long>;
 treap<strh, size_t> id_map;
 
-// first 表示是否成功，second 保存中文状态信息。
 using result=std::pair<bool,std::string>;
 
 result addBuilding(std::string name, std::string info)
@@ -586,7 +585,7 @@ void init(){
 result run_command(const command &cmd,std::istringstream &args){
     result status={false,"未知命令"};
     if(cmd.func) status=cmd.func(args);
-    std::cout << (status.first ? "成功：" : "失败：") << status.second << '\n';
+    std::cout << (status.first ? "\033[32m成功：" : "\033[31m失败：") << status.second << "\033[0m\n";
     return status;
 }
 void lower_case(std::string &s){
@@ -625,6 +624,7 @@ void menu(){
         if(option==1) line="all";
         else{
             std::cout<<"输入"<<prompts[option]<<"：";
+            std::cin>>std::ws;
             if(!std::getline(std::cin,line)) return;
         }
         std::istringstream args(line);
