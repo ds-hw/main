@@ -332,28 +332,37 @@ result addPath(size_t u,size_t v,long long w){
     return {true, "已添加道路"};
 }
 
-result deletePath(size_t u,size_t v,long long w){
-    result status=checkRoad(u,v,w);
+constexpr long long ign=std::numeric_limits<long long>::min();
+result deletePath(size_t u,size_t v,long long w=ign){
+    result status;
+    if(w==ign) {
+        status=checkRoad(u, v, 1);
+    } else {
+        status=checkRoad(u, v, w);
+    }
     if(!status.first) return status;
     bool found=false;
 
     for (size_t i=0;i<adj[u].siz;i++)
     {
-        if (adj[u][i].v==v && adj[u][i].w==w)
+        if(w!=ign&&w!=adj[u][i].w) continue;
+        if (adj[u][i].v==v)
         {
             adj[u].erase(i);
             found=true;
-            break;
+            continue;
         }
     }
 
-    if(!found) return {false, "未找到指定长度的道路"};
+    if(!found) return {false, "未找到指定的道路"};
     for (size_t i=0;i<adj[v].siz;i++)
     {
-        if (adj[v][i].v==u && adj[v][i].w==w)
+        if(w!=ign&&w!=adj[v][i].w) continue;
+        if (adj[v][i].v==v)
         {
             adj[v].erase(i);
-            break;
+            found=true;
+            continue;
         }
     }
     return {true, "已删除道路"};
@@ -432,8 +441,21 @@ result run_road(std::istringstream& args,bool add){
     if(add) return addPath(u,v,w);
     return deletePath(u,v,w);
 }
-result run_add_path(std::istringstream& args){ return run_road(args,true); }
-result run_delete_path(std::istringstream& args){ return run_road(args,false); }
+result run_add_path(std::istringstream& args){ 
+    std::string a,b,extra;
+    size_t u,v;
+    long long w;
+    if(!(args>>a>>b>>w) || args>>extra) return {false, "请输入起点、终点和整数长度，例如 0 1 300"};
+    if(!resolve_id(a,u) || !resolve_id(b,v)) return {false, "找不到起点或终点"};
+    return addPath(u,v,w);
+}
+result run_delete_path(std::istringstream& args){ 
+    std::string a,b,extra;
+    size_t u,v;
+    if(!(args>>a>>b) || args>>extra) return {false, "请输入起点、终点，例如 0 1"};
+    if(!resolve_id(a,u) || !resolve_id(b,v)) return {false, "找不到起点或终点"};
+    return deletePath(u,v);
+}
 
 struct command {
     std::string name{};
@@ -498,6 +520,7 @@ void showBuildings(bool show_deleted = false, bool with_paths = false) {
     std::cout << "=== 校园建筑一览（代号 / 名称 / 简介）===\n";
     size_t count = 0;
     for (const auto& b : buildings) {
+        // std::cout<<enabled[b.id]<<'\n';
         if (!enabled[b.id] && !show_deleted) continue;
         printOneBuilding(b.id, with_paths);
         count++;
@@ -606,8 +629,8 @@ void repl(){
 void menu(){
     const std::string commands[]={"","show-buildings","add-building","modify-building",
         "delete-building","restore-building","add-path","delete-path","print-path"};
-    const std::string prompts[]={"","","名称 简介","建筑 新名称 新简介","建筑","建筑",
-        "起点 终点 长度(米)","起点 终点 长度(米)","起点 终点"};
+    const std::string prompts[]={"","建筑 或者 all显示所有","名称 简介","建筑 新名称 新简介","建筑","建筑",
+        "起点 终点 指定长度(米)","起点 终点 指定长度(米)(可选)","起点 终点"};
     std::string choice,line;
     while(true){
         std::cout << "\n校园地图\n"
@@ -621,12 +644,12 @@ void menu(){
             continue;
         }
         int option=choice[0]-'0';
-        if(option==1) line="all";
-        else{
-            std::cout<<"输入"<<prompts[option]<<"：";
-            std::cin>>std::ws;
-            if(!std::getline(std::cin,line)) return;
-        }
+        std::cout<<"输入"<<prompts[option]<<"：";
+        std::cin>>std::ws;
+        if(!std::getline(std::cin,line)) return;
+        // if(option==1) line="";
+        // else{
+        // }
         std::istringstream args(line);
         run_command(get_cmd(commands[option]),args);
     }
