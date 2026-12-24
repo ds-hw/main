@@ -6,6 +6,8 @@
 #include <utility>
 #include <limits>
 #include <algorithm>
+#include <fstream>
+#include <filesystem>
 
 template <typename T>
 struct vector {
@@ -342,28 +344,18 @@ result deletePath(size_t u,size_t v,long long w=ign){
     }
     if(!status.first) return status;
     bool found=false;
-
-    for (size_t i=0;i<adj[u].siz;i++)
-    {
-        if(w!=ign&&w!=adj[u][i].w) continue;
-        if (adj[u][i].v==v)
-        {
-            adj[u].erase(i);
+    for(size_t i=adj[u].siz;i>0;i--){
+        auto &p=adj[u][i-1];
+        if(p.v==v && (w==ign || p.w==w)){
+            adj[u].erase(i-1);
             found=true;
-            continue;
         }
     }
-
     if(!found) return {false, "未找到指定的道路"};
-    for (size_t i=0;i<adj[v].siz;i++)
-    {
-        if(w!=ign&&w!=adj[v][i].w) continue;
-        if (adj[v][i].v==v)
-        {
-            adj[v].erase(i);
-            found=true;
-            continue;
-        }
+    for(size_t i=adj[v].siz;i>0;i--){
+        auto &p=adj[v][i-1];
+        if(p.v==u && (w==ign || p.w==w))
+            adj[v].erase(i-1);
     }
     return {true, "已删除道路"};
 }
@@ -605,32 +597,47 @@ void init(){
     reg.push_back({strhash::get_hash("delete-path"), {"delete-path","删除道路",run_delete_path}});
     std::ranges::sort(reg, {}, &std::pair<strh, command>::first);
 }
-result run_command(const command &cmd,std::istringstream &args){
+result run_command(const command &cmd,std::istringstream &args,bool quiet=false){
     result status={false,"未知命令"};
     if(cmd.func) status=cmd.func(args);
-    std::cout << (status.first ? "\033[32m成功：" : "\033[31m失败：") << status.second << "\033[0m\n";
+    if(!quiet) std::cout << (status.first ? "\033[32m成功：" : "\033[31m失败：") << status.second << "\033[0m\n";
     return status;
 }
 void lower_case(std::string &s){
     for(char &c:s) if('A'<=c&&c<='Z') c=(c-'A'+'a');
 }
-void repl(){
+const auto mapFile=std::filesystem::path(__FILE__).parent_path()/"map.txt";
+
+bool repl(){
+    std::ifstream ifs(mapFile);
+    if(!ifs){
+        if(!std::filesystem::exists(mapFile)) return true;
+        std::cerr<<"无法读取 "<<mapFile<<'\n';
+        return false;
+    }
     std::string line;
-    while(std::cout<<"$ "&&std::getline(std::cin,line)){
+    int n=0;
+    while(std::getline(ifs,line)){
+        n++;
         std::istringstream iss(line);
         std::string name;
         if(!(iss>>name)) continue;
         lower_case(name);
-        if(name=="quit"||name=="exit") break;
-        run_command(get_cmd(name),iss);
+        auto status=run_command(get_cmd(name),iss,true);
+        if(!status.first){
+            std::cerr<<"map.txt 第 "<<n<<" 行读取失败："<<status.second<<'\n';
+            return false;
+        }
     }
+    if(ifs.bad()) std::cerr<<"读取 map.txt 时出错\n";
+    return !ifs.bad();
 }
 
 void menu(){
     const std::string commands[]={"","show-buildings","add-building","modify-building",
         "delete-building","restore-building","add-path","delete-path","print-path"};
     const std::string prompts[]={"","建筑 或者 all显示所有","名称 简介","建筑 新名称 新简介","建筑","建筑",
-        "起点 终点 指定长度(米)","起点 终点 指定长度(米)(可选)","起点 终点"};
+        "起点 终点 指定长度(米)","起点 终点","起点 终点"};
     std::string choice,line;
     while(true){
         std::cout << "\n校园地图\n" << "1. 查看建筑    2. 添加建筑    3. 修改建筑\n" << "4. 删除建筑    5. 恢复建筑    6. 添加道路\n" << "7. 删除道路    8. 最短路径    0. 退出\n" << "请选择：\n";
@@ -643,15 +650,22 @@ void menu(){
         std::cout<<"输入"<<prompts[option]<<"：";
         std::cin>>std::ws;
         if(!std::getline(std::cin,line)) return;
-        // if(option==1) line="";
-        // else{
-        // }
         std::istringstream args(line);
-        run_command(get_cmd(commands[option]),args);
+        auto status=run_command(get_cmd(commands[option]),args);
+        if(status.first && option>=2 && option<=7){
+            std::ofstream fout(mapFile,std::ios::app);
+            fout<<commands[option]<<" "<<line<<'\n';
+            fout.close();
+            if(!fout){
+                std::cerr<<"本次修改未能保存到 "<<mapFile<<"，请检查文件权限。\n";
+                return;
+            }
+        }
     }
 }
 
 signed main(){
     init();
+    if(!repl()) return 1;
     menu();
 }
